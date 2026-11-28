@@ -1,12 +1,17 @@
 """Tests for update_contents, the track_parcel field and the store lifecycle."""
 
+from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from custom_components.posta_slovenije.const import (
     CONF_ACCESS_TOKEN,
@@ -143,6 +148,11 @@ def _contents(entry: MockConfigEntry, code: str) -> str | None:
 
 def _stored(entry: MockConfigEntry, code: str) -> str | None:
     return entry.runtime_data.coordinator.contents_store.get(code)
+
+
+async def _run_delayed_saves(hass) -> None:
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2))
+    await hass.async_block_till_done()
 
 
 async def _unload_all(hass, *entries) -> None:
@@ -364,18 +374,32 @@ async def test_untrack_parcel_drops_the_contents(hass):
     assert _stored(entry, PICKUP_CODE) is None
 
 
-async def test_untrack_parcel_of_an_unloaded_hub_leaves_the_store_alone(hass):
+async def test_untrack_parcel_of_an_unloaded_hub_forgets_the_contents(
+    hass, hass_storage
+):
     entry = await _setup_hub(hass)
     await _call(
         hass,
         "update_contents",
         {CONF_TRACKING_CODE: PICKUP_CODE, "contents": "Running shoes"},
     )
-    store = entry.runtime_data.coordinator.contents_store
+    key = STORE_KEY % entry.entry_id
+    await _run_delayed_saves(hass)
+    assert hass_storage[key]["data"]["by_code"] == {PICKUP_CODE: "Running shoes"}
+
     entry.mock_state(hass, ConfigEntryState.SETUP_RETRY)
-    await _call(hass, "untrack_parcel", {CONF_TRACKING_CODE: PICKUP_CODE})
-    assert store.get(PICKUP_CODE) == "Running shoes"
+    with _track_patch():
+        await _call(hass, "untrack_parcel", {CONF_TRACKING_CODE: PICKUP_CODE})
+        await _run_delayed_saves(hass)
+    assert entry.options[CONF_PARCELS] == []
+    assert hass_storage[key]["data"]["by_code"] == {}
+
     await _unload_all(hass, entry)
+    with _track_patch():
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        await _call(hass, "track_parcel", {CONF_TRACKING_CODE: PICKUP_CODE})
+    assert _contents(entry, PICKUP_CODE) is None
 
 
 async def test_the_store_caps_at_200_codes_and_drops_the_oldest(hass):
