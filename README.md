@@ -56,6 +56,7 @@ A custom Home Assistant integration that tracks your [Pošta Slovenije](https://
   MojaPošta website or app), or a Pošta Slovenije parcel and its tracking
   number (from the shipping confirmation or the sender)
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### Marketplace (recommended)
@@ -71,6 +72,7 @@ Or click the button below to open it directly in the Marketplace:
 ### Manual
 
 Copy `custom_components/posta_slovenije` into your `config/custom_components/` folder and restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
