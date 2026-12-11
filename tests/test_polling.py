@@ -18,6 +18,7 @@ from custom_components.posta_slovenije.const import (
     ParcelStatus,
 )
 from custom_components.posta_slovenije.coordinator import (
+    _ANCHOR_SLACK,
     PostaSlovenijeBaseCoordinator,
     _hottest_tier_minutes,
     _in_quiet_window,
@@ -93,12 +94,14 @@ def test_intervals():
         minutes=MID_INTERVAL_MINUTES + _stagger_minutes("e")
     )
     night = datetime(2026, 1, 1, 1, 0, tzinfo=UTC)
-    assert night + _next_update_interval(night, HOT_INTERVAL_MINUTES, "e") == datetime(
-        2026, 1, 1, 6, 0, tzinfo=UTC
+    assert (
+        night + _next_update_interval(night, HOT_INTERVAL_MINUTES, "e")
+        == datetime(2026, 1, 1, 6, 0, tzinfo=UTC) + _ANCHOR_SLACK
     )
     late = datetime(2026, 1, 1, 23, 50, tzinfo=UTC)
-    assert late + _next_update_interval(late, MID_INTERVAL_MINUTES, "e") == datetime(
-        2026, 1, 2, 0, 0, tzinfo=UTC
+    assert (
+        late + _next_update_interval(late, MID_INTERVAL_MINUTES, "e")
+        == datetime(2026, 1, 2, 0, 0, tzinfo=UTC) + _ANCHOR_SLACK
     )
 
 
@@ -377,3 +380,16 @@ async def test_outgoing_events_have_no_registered_and_no_delivery_time(hass):
     # The hop to delivered fires only the dedicated outgoing event.
     assert [e.data["barcode"] for e in delivered] == ["OUT"]
     assert registered == timed == incoming_changed == plain_delivered == []
+
+
+def test_a_poll_just_before_an_anchor_does_not_loop():
+    # Home Assistant can fire the anchor poll up to a second early; its
+    # follow-up must still land past the anchor, not a moment later.
+    for anchor in (
+        datetime(2026, 1, 2, 0, 0, tzinfo=UTC),
+        datetime(2026, 1, 2, 6, 0, tzinfo=UTC),
+    ):
+        early = anchor - timedelta(milliseconds=500)
+        interval = _next_update_interval(early, HOT_INTERVAL_MINUTES, "entry-1")
+        assert interval is not None
+        assert early + interval - timedelta(seconds=1) > anchor
