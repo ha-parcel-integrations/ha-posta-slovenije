@@ -330,11 +330,13 @@ class PostaSlovenijeBaseCoordinator(DataUpdateCoordinator[list[dict]]):
         # Incoming = active + delivered, combined so the transition to
         # delivered is visible in one set. A never-fetched parcel stays out: its
         # placeholder status is not the carrier's, and the first real one would
-        # otherwise fire as a change or a delivery.
+        # otherwise fire as a change or a delivery. One already
+        # known keeps its remembered state.
         incoming = [
             parcel
             for parcel in normalized_active + self.delivered
             if parcel["barcode"] not in never_fetched
+            or parcel["barcode"] in (self._known_state or {})
         ]
         self._fire_change_events(incoming)
         self._known_state = self._status_map(incoming)
@@ -348,6 +350,7 @@ class PostaSlovenijeBaseCoordinator(DataUpdateCoordinator[list[dict]]):
             parcel
             for parcel in self.outgoing + self.delivered_outgoing
             if parcel["barcode"] not in never_fetched
+            or parcel["barcode"] in (self._known_outgoing_state or {})
         ]
         self._fire_outgoing_change_events(combined_outgoing)
         self._known_outgoing_state = self._status_map(combined_outgoing)
