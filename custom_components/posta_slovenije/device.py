@@ -22,13 +22,13 @@ ATTRIBUTION = "Data provided by Pošta Slovenije"
 def build_device_info(entry: ConfigEntry) -> DeviceInfo:
     """Return the DeviceInfo shared by every entity of this entry.
 
-    The account's title is part of its device name, so two configured accounts
-    do not produce two indistinguishable devices.
+    The account is left out of the name: every Home Assistant user can read
+    it in friendly names and entity ids, not just admins.
     """
     is_account = source_of(entry) == SOURCE_ACCOUNT
     return DeviceInfo(
         identifiers={(DOMAIN, entry.entry_id)},
-        name=entry.title if is_account else "Pošta Slovenije",
+        name="Pošta Slovenije account" if is_account else "Pošta Slovenije",
         manufacturer="Pošta Slovenije",
         entry_type=DeviceEntryType.SERVICE,
         configuration_url=CONFIGURATION_URL,

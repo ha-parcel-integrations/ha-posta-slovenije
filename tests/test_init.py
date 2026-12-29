@@ -181,7 +181,7 @@ async def test_account_setup_reads_the_inbox_and_persists_renewed_tokens(hass):
         await hass.async_block_till_done()
         assert entry.state is ConfigEntryState.LOADED
         assert (
-            hass.states.get("sensor.posta_slovenije_someone_incoming_parcels").state
+            hass.states.get("sensor.posta_slovenije_account_incoming_parcels").state
             == "1"
         )
         # no tracking services for an account-only install
@@ -379,10 +379,10 @@ async def test_account_publishes_outgoing_entities_and_keeps_them_in_the_sweep(h
         await hass.async_block_till_done()
 
     assert (
-        hass.states.get("sensor.posta_slovenije_someone_incoming_parcels").state == "1"
+        hass.states.get("sensor.posta_slovenije_account_incoming_parcels").state == "1"
     )
     assert (
-        hass.states.get("sensor.posta_slovenije_someone_outgoing_parcels").state == "1"
+        hass.states.get("sensor.posta_slovenije_account_outgoing_parcels").state == "1"
     )
     assert registry.async_get(summary.entity_id) is not None
     assert registry.async_get_entity_id(
