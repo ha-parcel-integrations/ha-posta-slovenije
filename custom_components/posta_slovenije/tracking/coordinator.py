@@ -142,6 +142,13 @@ class PostaSlovenijeCoordinator(PostaSlovenijeBaseCoordinator):
         if codes_to_fetch and errors == len(codes_to_fetch) and not payloads:
             raise UpdateFailed("Pošta Slovenije unreachable for all tracked parcels")
 
+        # A parcel that has never been fetched successfully still needs its
+        # place in the data: without it the sensor is dropped from the registry
+        # and polling can stop before the parcel is ever retried.
+        never_fetched = {code for code in codes_to_fetch if code not in payloads}
+        for code in never_fetched:
+            payloads[code] = None
+
         include_history = self._include_history
         entries = [
             (
@@ -164,4 +171,5 @@ class PostaSlovenijeCoordinator(PostaSlovenijeBaseCoordinator):
             [p for code, p in entries if directions[code] != DIRECTION_OUTGOING],
             [p for code, p in entries if directions[code] == DIRECTION_OUTGOING],
             stamp_success=not codes_to_fetch or errors < len(codes_to_fetch),
+            never_fetched=never_fetched,
         )

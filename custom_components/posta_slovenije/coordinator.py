@@ -8,6 +8,7 @@ same dynamic cadence; what differs is only where the raw parcels come from.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 import hashlib
 import logging
@@ -293,6 +294,7 @@ class PostaSlovenijeBaseCoordinator(DataUpdateCoordinator[list[dict]]):
         outgoing: list[dict] | None = None,
         *,
         stamp_success: bool = True,
+        never_fetched: Collection[str] = (),
     ) -> list[dict]:
         """Split, sort, fire events, schedule the next poll; return the active list.
 
@@ -326,8 +328,14 @@ class PostaSlovenijeBaseCoordinator(DataUpdateCoordinator[list[dict]]):
         )
 
         # Incoming = active + delivered, combined so the transition to
-        # delivered is visible in one set.
-        incoming = normalized_active + self.delivered
+        # delivered is visible in one set. A never-fetched parcel stays out: its
+        # placeholder status is not the carrier's, and the first real one would
+        # otherwise fire as a change or a delivery.
+        incoming = [
+            parcel
+            for parcel in normalized_active + self.delivered
+            if parcel["barcode"] not in never_fetched
+        ]
         self._fire_change_events(incoming)
         self._known_state = self._status_map(incoming)
         self._known_delivery_times = {
@@ -336,7 +344,11 @@ class PostaSlovenijeBaseCoordinator(DataUpdateCoordinator[list[dict]]):
             if parcel.get("barcode")
         }
 
-        combined_outgoing = self.outgoing + self.delivered_outgoing
+        combined_outgoing = [
+            parcel
+            for parcel in self.outgoing + self.delivered_outgoing
+            if parcel["barcode"] not in never_fetched
+        ]
         self._fire_outgoing_change_events(combined_outgoing)
         self._known_outgoing_state = self._status_map(combined_outgoing)
 

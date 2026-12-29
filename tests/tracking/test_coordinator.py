@@ -129,18 +129,53 @@ async def test_transport_errors_keep_last_good(hass, error):
     assert coordinator.last_success_time == stamp
 
 
-async def test_one_failing_code_does_not_hide_the_others(hass):
+async def test_a_failed_first_fetch_keeps_the_parcel_and_the_polling(hass):
+    """A delivered parcel next to it must not let polling stop."""
     _, client, coordinator = _setup(hass, PICKUP_CODE, DELIVERED_CODE)
 
-    async def fetch(code):
+    async def _get(code):
         if code == PICKUP_CODE:
             raise PostaSlovenijeApiError("HTTP 500")
         return delivered_payload(code)
 
-    client.async_get_parcel.side_effect = fetch
-    data = await coordinator._async_update_data()
-    assert data == []  # the failing, never-seen code is simply absent
-    assert [p["barcode"] for p in coordinator.delivered] == [DELIVERED_CODE]
+    client.async_get_parcel.side_effect = _get
+
+    # The second poll skips the delivered parcel, so every fetch in it fails.
+    for _ in range(2):
+        data = await coordinator._async_update_data()
+
+        assert [parcel["barcode"] for parcel in data] == [PICKUP_CODE]
+        assert [p["barcode"] for p in coordinator.delivered] == [DELIVERED_CODE]
+        assert data[0]["status"] == ParcelStatus.UNKNOWN
+        assert coordinator.update_interval is not None
+
+
+async def test_a_failed_first_fetch_does_not_fake_a_delivery(hass):
+    """After a restart, a parcel delivered long ago may fail its first fetch."""
+    _, client, coordinator = _setup(hass, PICKUP_CODE, DELIVERED_CODE)
+    failing = True
+
+    async def _get(code):
+        if code == PICKUP_CODE:
+            return out_for_delivery_payload(code)
+        if failing:
+            raise PostaSlovenijeApiError("HTTP 500")
+        return delivered_payload(code)
+
+    client.async_get_parcel.side_effect = _get
+
+    fired = []
+    for suffix in ("parcel_registered", "parcel_status_changed", "parcel_delivered"):
+        hass.bus.async_listen(f"{DOMAIN}_{suffix}", lambda e: fired.append(e))
+
+    await coordinator._async_update_data()
+    await coordinator._async_update_data()
+    failing = False
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+
+    assert len(coordinator.delivered) == 1
+    assert fired == []
 
 
 async def test_raises_when_every_code_fails_without_a_cache(hass):
