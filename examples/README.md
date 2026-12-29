@@ -7,7 +7,7 @@ Ready-to-paste Home Assistant snippets for the Pošta Slovenije integration.
 | [`automations/`](automations/) | YAML automations — copy them into your `automations.yaml` or paste them into the Automation editor in **raw editor** mode. |
 | [`dashboards/`](dashboards/) | Lovelace snippets, including [`add_parcel_card.yaml`](dashboards/add_parcel_card.yaml) — track a new parcel straight from a dashboard via the `posta_slovenije.track_parcel` service. |
 
-The examples assume the tracking hub. Adjust entity IDs to match yours; an account entry's entities carry the account name.
+The examples assume the tracking hub. Adjust entity IDs to match yours; an account entry's entity IDs start with `posta_slovenije_account`.
 
 **Feeding Pošta Slovenije from e-mail:** On the tracking hub every parcel must be registered by its tracking code before it can be tracked (a MojaPošta account finds its parcels by itself). [`automations/track_parcels_from_email.yaml`](automations/track_parcels_from_email.yaml) extracts tracking codes from incoming shipping mails (core IMAP integration + regex, with an optional AI fallback) and registers them automatically; setup guide and pitfalls in [`automations/track_parcels_from_email.md`](automations/track_parcels_from_email.md).
 

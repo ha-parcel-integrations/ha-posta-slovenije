@@ -145,7 +145,7 @@ Standard HA removal applies: **Settings → Devices & Services → Pošta Sloven
 | `calendar.posta_slovenije_deliveries` | Read-only calendar of expected deliveries, no extra API calls |
 | `sensor.posta_slovenije_last_successful_update` | Diagnostic: when Pošta Slovenije was last polled successfully |
 
-An account entry's entities carry the account in their names, for example `sensor.posta_slovenije_<account>_incoming_parcels`. A delivered parcel moves from its per-parcel sensor to the delivered sensor automatically.
+An account entry's entity IDs start with `posta_slovenije_account`, for example `sensor.posta_slovenije_account_incoming_parcels`. With several accounts, rename the devices to tell them apart. Entities created before 1.0.1 keep their old entity IDs. A delivered parcel moves from its per-parcel sensor to the delivered sensor automatically.
 
 ## Parcel status reference
 
